@@ -437,6 +437,19 @@ describe("cart currency, quote, retry and email", () => {
     expect(state.error).toContain("Please select EUR");
   });
 
+  it("keeps the form open and blocks paying when the provider fee lookup fails", async () => {
+    const mock = new MockFetch();
+    const checkout = await ready(mock, [[200, []], [200, { total_to_pay: "10.00" }]]);
+    mock.enqueue(200, []);
+    mock.enqueue(502, { message: "Provider fee simulation failed", errors: { provider_fee: ["Unable to simulate provider fee."] } });
+    await checkout.setCurrency("CDF");
+    const state = checkout.getState();
+    expect(state.fees).toBeUndefined();
+    expect(state.quoteUnavailable).toBe(true);
+    expect(state.canPay).toBe(false);
+    expect(state.error).toBeDefined();
+  });
+
   it("seeds the receipt email and keeps it editable", () => {
     const checkout = createCheckout(sessionWith(new MockFetch()), {
       operation: "deposit",

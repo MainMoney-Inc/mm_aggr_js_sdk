@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.3
+
+- Fix (checkout): when the fee lookup for the selected provider or market fails (no fee or quote available, or a provider
+  fee error), the form stays open with the error shown and Pay is disabled, instead of surfacing a fatal error.
+
 ## 0.2.2
 
 - Checkout: when a provider accepts several markets, the customer picks the currency from a designed dropdown (market

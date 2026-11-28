@@ -668,8 +668,15 @@ export function createCheckout(session: Session, options: CreateCheckoutOptions)
     try {
       simulation = await feeSimulation(payCurrency);
     } catch (error) {
-      if (!isNoQuote(error) || payCurrency === state.currency) {
+      if (!(error instanceof MerchantBackendException)) {
         throw error;
+      }
+      if (!isNoQuote(error) || payCurrency === state.currency) {
+        // The provider has no fee for this market: keep the form open, say so, and block Pay until it changes.
+        state.fees = undefined;
+        state.quoteUnavailable = true;
+        state.error = messageFromError(error);
+        return;
       }
       // No rate between the cart currency and the chosen one: fall back to the cart currency when the
       // provider takes it, and tell the customer why.
