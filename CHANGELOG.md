@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.4
+
+- Fix (checkout): a failure while drawing the form no longer leaves the widget blank. The previous form was cleared
+  before the new one was built, so any error during the rebuild (swallowed by the widget's own promise handlers) left
+  an empty host with no message. The widget now shows the error with its retry button (`onRetry` when given) and logs
+  the cause with `console.error`.
+- Fix (core): an error thrown by one `subscribe` listener no longer stops the other listeners or aborts the checkout
+  step that emitted the event (lookup, fees, payment). It is reported as an uncaught error instead.
+
 ## 0.2.3
 
 - Fix (checkout): when the fee lookup for the selected provider or market fails (no fee or quote available, or a provider

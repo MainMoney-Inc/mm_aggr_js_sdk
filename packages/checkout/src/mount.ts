@@ -93,7 +93,16 @@ export function mountCheckout(element: HTMLElement, checkout: Checkout, options:
     const fields = Array.from(element.querySelectorAll<HTMLInputElement>("input"));
     const focused = fields.findIndex((field) => field === document.activeElement);
     const caret = focused >= 0 ? fields[focused].selectionStart : null;
-    renderBody(state);
+    try {
+      renderBody(state);
+    } catch (error) {
+      // Never leave the host empty: say what happened and let the customer start over.
+      renderedKey = undefined;
+      element.innerHTML = "";
+      element.classList.add("mm-checkout");
+      element.append(renderFailure(checkout, error));
+      console.error("[mainmoney] checkout render failed", error);
+    }
     applyPalette(element, state);
     if (focused >= 0) {
       const next = element.querySelectorAll<HTMLInputElement>("input")[focused];
@@ -237,6 +246,11 @@ function confirmingStep(checkout: Checkout, state: CheckoutSnapshot, logoUrl: st
 }
 
 /** Failure screen: no form fields, only the reason and a Retry button. */
+function renderFailure(checkout: Checkout, error: unknown): HTMLElement {
+  const detail = error instanceof Error && error.message !== "" ? error.message : checkout.t("failed");
+  return retryStep(checkout, detail);
+}
+
 function retryStep(checkout: Checkout, message: string): HTMLElement {
   const wrap = document.createElement("div");
   wrap.className = "mm-confirm mm-retry";

@@ -24,8 +24,15 @@ export class Emitter {
     if (bucket === undefined) {
       return;
     }
-    for (const listener of bucket) {
-      listener(payload);
+    // One failing listener must not stop the others, nor abort the checkout step that emitted the event.
+    for (const listener of [...bucket]) {
+      try {
+        listener(payload);
+      } catch (error) {
+        queueMicrotask(() => {
+          throw error;
+        });
+      }
     }
   }
 }
