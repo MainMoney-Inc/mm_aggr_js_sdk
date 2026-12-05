@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.0
+
+- Checkout: payment link flow helpers. `startPaymentLink` asks your backend for a link url and redirects (https only);
+  `awaitPaymentLink` follows the payment through your backend without blocking: it resolves when the status is final or
+  after `maxWaitMs`, then keeps polling in the background; `resumePaymentLinks` keeps following payments the customer
+  left behind, on any page of your site. The browser never calls MainMoney.
+- Docs: payment link guide covers the non-blocking flow and the API-type card option (generic reusable free-amount
+  link, amount set per payment through a session).
+
 ## 0.2.4
 
 - Fix (checkout): a failure while drawing the form no longer leaves the widget blank. The previous form was cleared

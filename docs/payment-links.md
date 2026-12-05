@@ -1,7 +1,7 @@
 # Payment links
 
 **Purpose.** Explain how payment links relate to the browser SDK. **The widget does not create, list or cancel payment
-links.** A merchant backend creates a link with its backend SDK and the browser app uses the returned `url`.
+links.** The browser helpers below only send the customer to a link your server created and follow the outcome. A merchant backend creates a link with its backend SDK and the browser app uses the returned `url`.
 
 **Prerequisites.** A backend SDK installed on your server and an API key with the `PAYMENT_LINK` scope. Nothing from this
 package is needed to open a link.
@@ -25,7 +25,7 @@ Python:
 ```python
 link = client.payment_links.create(
     {
-        "reference": "INV-1042",       # required, unique, max 100
+        "merchant_reference": "INV-1042",  # required, yours, unique, max 100
         "amount": "25.00",             # required, decimal string; fixed by you
         "currency": "USD",             # required
         "title": "Invoice 1042",
@@ -41,7 +41,7 @@ PHP:
 
 ```php
 $link = $client->paymentLinks->create([
-    'reference' => 'INV-1042', 'amount' => '25.00', 'currency' => 'USD',
+    'merchant_reference' => 'INV-1042', 'amount' => '25.00', 'currency' => 'USD',
     'redirect_url' => 'https://shop.example/thanks',
 ], idempotencyKey: 'INV-1042');
 return ['id' => $link['id'], 'url' => $link['url']];
@@ -51,7 +51,7 @@ Node:
 
 ```ts
 const link = await client.paymentLinks.create({
-  reference: "INV-1042", amount: "25.00", currency: "USD", redirect_url: "https://shop.example/thanks",
+  merchant_reference: "INV-1042", amount: "25.00", currency: "USD", redirect_url: "https://shop.example/thanks",
 });
 res.json({ id: link.id, url: link.url });
 ```
@@ -90,19 +90,65 @@ in your environment and keep the redirect as a fallback. The widget itself offer
 
 `url` is safe to share publicly (email, chat, QR code). Never share the API credentials.
 
-## 3. Learning the outcome
+## 3. Learning the outcome without blocking the customer
 
-The browser cannot learn the payment result from the link page. Poll your server, which calls `paymentLinks.get(id)`
-until `status` is `PAID` (and `paid_at` is set), or react to your verified webhook. You can reuse the widget's
-polling pattern with your own endpoint, but `createCheckout` polling is for deposits and payouts created by the widget
-and only works with a `reference` known to the status route.
+`startPaymentLink` and `awaitPaymentLink` (package `@mainmoneyapp/js-checkout`) follow the payment through **your**
+backend; the browser never calls MainMoney.
+
+```ts
+import { startPaymentLink, awaitPaymentLink, resumePaymentLinks } from "@mainmoneyapp/js-checkout";
+
+// 1. On "Pay": your route creates or fetches the link and answers { url }, the SDK redirects.
+await startPaymentLink({
+  linkUrl: "/payment-link",
+  body: { order: 42 },
+  pending: { reference: "ORD-42", pollUrl: "/payment-status" }, // lets the outcome be followed after the redirect
+});
+
+// 2. On your redirect_url page: wait briefly, then move on. Polling continues in the background.
+const wait = awaitPaymentLink({
+  pollUrl: "/payment-status",           // called with ?reference=ORD-42&operation=payment_link
+  reference: "ORD-42",
+  maxWaitMs: 15_000,                    // never block the customer longer than this
+  onSettled: (status) => showResult(status),          // final status, now or later
+  onContinue: () => location.assign("/thanks?pending=1"), // not final yet: send the customer on
+});
+
+// 3. On every page of your site: keep following payments the customer left behind.
+resumePaymentLinks({ onSettled: (reference, status) => notify(reference, status) });
+```
+
+Your status route maps `reference` to the payment (`payment_link.merchant_reference` in the webhook, or the payment's
+own `merchant_reference` when you opened it with a session) and answers `{ status }`. Treat the verified webhook as the
+source of truth; the browser status is for the customer's screen.
+
+### API type with card: a generic link and a dynamic amount
+
+For an "API type" checkout that adds **pay with card**, do not create a link per cart. Your backend keeps one reusable
+free-amount card link and opens each payment on it with the amount of that order:
+
+```ts
+// POST /payment-link on your server
+const generic = await client.paymentLinks.getOrCreate({
+  merchant_reference: "CARD-GENERIC", amount_mode: "free", currency: "USD",
+  methods: ["card"], single_use: false,
+});
+const session = await client.paymentLinks.createSession(generic.id, {
+  amount: order.total,                 // fixed for this payer, chosen at payment time
+  merchant_reference: order.reference, // this payment's own reference
+  title: `Order ${order.number}`,
+});
+res.json({ url: session.url });
+```
+
+The browser then calls `startPaymentLink({ linkUrl: "/payment-link" })` exactly as above.
 
 ## Links, the widget, and when to choose which
 
 | You want | Use |
 | --- | --- |
 | Mobile money checkout inside your page, with provider match and fee box | The widget (`operation: "deposit"`) |
-| Card payments | A payment link (the widget's Card tab is a placeholder) |
+| Card payments | A payment link, or the card option of an API-type checkout through a generic reusable link (above) |
 | A shareable pay-later URL (email, QR) | A payment link |
 
 For sellers on MainMoney Rails see [platform-sellers.md](platform-sellers.md).
@@ -112,6 +158,6 @@ For sellers on MainMoney Rails see [platform-sellers.md](platform-sellers.md).
 | Symptom | Cause |
 | --- | --- |
 | 403 creating a link | Key lacks `PAYMENT_LINK` scope, or the seller is unknown/inactive |
-| 400 | Invalid fields (missing `reference`, `amount`, `currency`) |
-| 409 | Reused `reference`, or cancelling an already paid link |
+| 400 | Invalid fields (missing `merchant_reference`, `amount`, `currency`) |
+| 409 | A `merchant_reference` already used by a link or a deposit, or cancelling an already paid link |
 | iframe stays blank | The hosted page refuses framing: redirect instead |
