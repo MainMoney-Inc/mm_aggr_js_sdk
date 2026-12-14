@@ -1,6 +1,6 @@
 {
   "name": "@mainmoneyapp/js-vue",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Vue checkout wizard for the MainMoney JS/TS frontend SDK",
   "type": "module",
   "license": "MIT",
