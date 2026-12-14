@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Docs: payment link `redirect_url` guide: https only, allowed redirect hosts (`payment_link_redirect_hosts`), the `status`/`reference`/`attempt_id` parameters the hosted page appends, the new **Return to merchant** button on stalled or failed payments, and the rule to never trust the redirect status (confirm through the API or the webhook).
+
 ## 0.3.0
 
 - Checkout: payment link flow helpers. `startPaymentLink` asks your backend for a link url and redirects (https only);

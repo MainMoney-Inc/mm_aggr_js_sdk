@@ -143,6 +143,21 @@ res.json({ url: session.url });
 
 The browser then calls `startPaymentLink({ linkUrl: "/payment-link" })` exactly as above.
 
+## Returning the customer to your site (`redirect_url`)
+
+Set `redirect_url` (public `https` URL, max 500 characters) and the hosted page offers a way back to your site in every outcome:
+
+- **Paid:** the page returns the customer automatically after a few seconds.
+- **Still pending after a long wait, or failed:** the page shows a **Return to merchant** button next to *Check again* / *Try again* (never automatic).
+
+The page appends `status` (`success`, `pending` or `failed`), `reference` (the payment reference) and `attempt_id` to your URL; parameters already in it are kept.
+
+> **Never trust the status in the redirect.** The query string is informational only: the customer controls the browser and can edit or replay it, and may come back while the payment is still pending. Never mark an order as paid, ship or grant access because of `?status=success`. Always re-fetch the status from the MainMoney API with your API key, or wait for the signed webhook, then update your order.
+
+**Allowed redirect hosts.** The merchant can restrict the hosts a link may redirect to in the portal (*SDK preferences > Allowed redirect hosts*: `shop.example.com`, or `*.example.com`; https only; empty = any public https host). A `redirect_url` on another host is refused with HTTP 400 ("Redirect URL host is not in the merchant's allowed redirect hosts."). The current list is returned as `payment_link_redirect_hosts` by the checkout preferences call.
+
+The browser SDK never calls MainMoney: `awaitPaymentLink` asks **your** backend, which must re-fetch the status from the MainMoney API (or use the webhook it already received). On your `redirect_url` page, treat `status` and `reference` in the address as hints to know which order to look up, never as proof.
+
 ## Links, the widget, and when to choose which
 
 | You want | Use |
