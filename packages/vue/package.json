@@ -44,6 +44,6 @@
     "vue": "^3.0.0"
   },
   "dependencies": {
-    "@mainmoneyapp/js-checkout": "0.3.0"
+    "@mainmoneyapp/js-checkout": "0.4.0"
   }
 }
